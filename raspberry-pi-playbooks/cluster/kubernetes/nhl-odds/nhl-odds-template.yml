@@ -83,7 +83,9 @@ spec:
   # newer minors only ship as -trixie. Every DB uses the C collation, so the glibc change
   # itself needs no REINDEX. 18.7 did need the 8 char(n) (bpchar) indexes reindexed (btree
   # dedup disabled for bpchar; amcheck flags old ones). Done by hand 2026-11-21 after the move.
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  # 18 -> 19 on 2026-11-28 was CNPG's in-place major upgrade (pg_upgrade on the primary's volume,
+  # replicas re-cloned): changing the major here is enough, no dump/restore.
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
   # enableSuperuserAccess stays true so ansible can still `psql -U postgres` via peer auth
   # in-pod during deploys. CNPG auto-manages the superuser password in a generated secret;
   # no component connects as postgres over the network.
@@ -1293,7 +1295,7 @@ spec:
 {{ wait_for_db('nhl-odds-database-ro') }}
           containers:
             - name: backup
-              image: postgres:18
+              image: postgres:19
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities:

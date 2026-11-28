@@ -2,7 +2,7 @@
 # The backup Pi's scheduled homelab jobs (ansible-setup #24: run the homelab without the Mac).
 # - backup-stale-check (daily 9:00): Discord alert if the 4:00 pull's newest nhl-odds dump or
 #   Grafana DB is over a day old, or the Mac hasn't copied them to iCloud for 2 days
-# - restore-drill (Sat 4:15, after the 4:00 pull): restores the newest dump into a throwaway PostgreSQL 18 and checks
+# - restore-drill (Sat 4:15, after the 4:00 pull): restores the newest dump into a throwaway PostgreSQL 19 and checks
 #   the newest Grafana DB
 # - weekly-lighthouse (Sat 4:30; the weekly upgrade starts when it ends): Lighthouse report on the live nhl-odds site (Cloudflare blocks
 #   GitHub's runners), in pi's rootless Docker (backup-node-docker.yml); ~pi/homelab/lighthouse/
@@ -49,7 +49,7 @@
         name: python3-debian
         state: present
 
-    # Debian ships PostgreSQL 17; the drill needs prod's major (18) to read the dumps
+    # Debian ships PostgreSQL 17; the drill needs prod's major (19) to read the dumps
     - name: Add the PostgreSQL apt repo (PGDG)
       ansible.builtin.deb822_repository:
         name: pgdg
@@ -59,17 +59,24 @@
         components: [main]
         signed_by: https://www.postgresql.org/media/keys/ACCC4CF8.asc
 
-    - name: Install PostgreSQL 18 and sqlite3 for the restore drill
+    - name: Install PostgreSQL 19 and sqlite3 for the restore drill
       ansible.builtin.apt:
-        name: [postgresql-18, sqlite3]
+        name: [postgresql-19, sqlite3]
         state: present
         update_cache: true
 
+    # Prod moved 18 -> 19 on 2026-11-28; the old server packages aren't needed
+    - name: Remove PostgreSQL 18
+      ansible.builtin.apt:
+        name: [postgresql-18, postgresql-client-18]
+        state: absent
+        purge: true
+
     # The drill starts its own throwaway server; nothing should run on 5432
     - name: Drop the package's default cluster
-      ansible.builtin.command: pg_dropcluster --stop 18 main
+      ansible.builtin.command: pg_dropcluster --stop 19 main
       args:
-        removes: /etc/postgresql/18/main
+        removes: /etc/postgresql/19/main
 
     - name: Keep the PostgreSQL service off
       ansible.builtin.systemd:

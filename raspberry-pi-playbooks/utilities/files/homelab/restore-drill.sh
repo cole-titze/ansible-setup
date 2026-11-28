@@ -1,7 +1,7 @@
 #!/bin/bash
 # Weekly proof that the backup Pi's copies restore, started by homelab-restore-drill.timer on
 # Saturdays at 4:15 CT, after the 4:00 pull (backup-node-jobs.yml). Posts the result to Discord.
-# - nhl-odds: newest dump -> a throwaway PostgreSQL 18 (prod's major) in a scratch folder, socket
+# - nhl-odds: newest dump -> a throwaway PostgreSQL 19 (prod's major) in a scratch folder, socket
 #   only, then sanity checks
 # - Grafana: SQLite integrity check on the newest grafana-*.db (dashboards are in git; it holds stars + users)
 # The Mac's nightly copy checks the iCloud copies against SHA256SUMS. Leaves nothing behind.
@@ -10,7 +10,7 @@ set -uo pipefail
 
 BACKUPS=/home/pi/backups
 SCRATCH=/var/tmp/restore-drill
-PGBIN=/usr/lib/postgresql/18/bin
+PGBIN=/usr/lib/postgresql/19/bin
 MIN_TABLES=50
 # Dumps are taken around 1 AM, so the newest finished job is normally from the day before
 MAX_LAG_DAYS=2

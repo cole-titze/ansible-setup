@@ -328,7 +328,7 @@
                   kubernetes.io/hostname: "{{ restore_node }}"
                 containers:
                   - name: restore
-                    image: postgres:18
+                    image: postgres:19
                     command: ["/bin/sh", "-c"]
                     args:
                       - >-
