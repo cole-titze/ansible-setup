@@ -106,6 +106,8 @@ node04 (10.42.0.2, formerly dockerpi) is a K3s worker that also runs the primary
 
 `utilities/dns-pi-hardening.yml` hardens both Pi-hole Pis: root SSH off, avahi masked, web UI HTTPS-only (4430), and an nftables table `inet dnspi` loaded by `dnspi-firewall.service` (never `nftables.service`, whose flush would wipe K3s rules on node04). Backup Pi is default-drop (DNS/NTP/UI/SSH from LAN + WireGuard 10.6.0.0/24, DHCP from anywhere for failover, 9633 from cluster); node04 is default-accept with only rpcbind 111 limited to cluster nodes/pods. Firewall changes load behind a 5-minute auto-rollback timer.
 
+`utilities/pihole-denylist.yml` adds the regex denylist (`pihole_regex_denylist` in `inventories/group_vars/raspberrypis.yml`: Roku telemetry, in-app ad networks) to both Pi-holes. It only adds; remove an entry in the Pi-hole UI too.
+
 ### Off-cluster DB copies
 
 `utilities/backup-node-db-pull.yml` (also imported by `setup/raspberry-pi-backup.yml`): at 4:00 `dockerpi_backup` pulls the day's nhl-odds dump from the first worker that has it into `/home/pi/backups/nhl-odds` (keeps 30) and the Grafana DBs from every worker into `/home/pi/backups/grafana` (keeps 35), and writes a `SHA256SUMS` in each (log `/var/log/nhl-backup-pull.log`). Its key is limited on workers to read-only `rrsync` of `/home/pi/backups`.

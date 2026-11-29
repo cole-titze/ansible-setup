@@ -1,2 +1,21 @@
 ansible_user: "pi"
 ansible_python_interpreter: /usr/bin/python3.13
+
+# Regex denylist for both Pi-holes (node04 + dockerpi_backup), applied by
+# utilities/pihole-denylist.yml and setup/raspberry-pi-backup.yml. Overrides the docker
+# role's default list. Only adds entries; remove one in the Pi-hole UI as well.
+pihole_regex_denylist:
+  # Roku TV telemetry, ads and ad measurement that the StevenBlack list misses; the home
+  # screen and channels keep working.
+  - '(^|\.)logs\.roku\.com$'
+  - '(^|\.)ads\.roku\.com$'
+  - '(^|\.)ravm\.tv$'
+  # In-app ad networks (seen from the Block Out game on the iPhone, 2026-11-29). Rewarded
+  # "watch an ad" buttons in games stop working.
+  - '(^|\.)applovin\.com$'
+  - '(^|\.)bidmachine\.io$'
+  - '(^|\.)moloco\.com$'
+  - '(^|\.)tiktokpangle-cdn-us\.com$'
+  - '(^|\.)tiktokpangle-b\.us$'
+  - '(^|\.)app-ads-services\.com$'
+  - '^imasdk\.googleapis\.com$'

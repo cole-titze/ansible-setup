@@ -1,0 +1,19 @@
+---
+# Adds the regex denylist (pihole_regex_denylist, inventories/group_vars/raspberrypis.yml)
+# to both Pi-holes. Same tasks as the docker role's Pi-hole setup, without the install.
+- name: Pi-hole regex denylist
+  hosts: node04:dockerpi_backup
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Read Pi-hole regex denylist
+      ansible.builtin.command: pihole-FTL sqlite3 /etc/pihole/gravity.db "select domain from domainlist where type = 3"
+      register: pihole_current_regex_denylist
+      changed_when: false
+      check_mode: false
+
+    - name: Add Pi-hole regex denylist entries
+      ansible.builtin.command: pihole --regex --comment "Managed by Ansible" '{{ item }}'
+      loop: "{{ pihole_regex_denylist }}"
+      when: item not in pihole_current_regex_denylist.stdout_lines
