@@ -19,3 +19,7 @@ pihole_regex_denylist:
   - '(^|\.)tiktokpangle-b\.us$'
   - '(^|\.)app-ads-services\.com$'
   - '^imasdk\.googleapis\.com$'
+  - '(^|\.)acquire\.unity3dusercontent\.com$'
+  - '(^|\.)axon\.ai$'
+  - '(^|\.)bluexad\.ai$'
+  - '(^|\.)app-analytics-services\.com$'
