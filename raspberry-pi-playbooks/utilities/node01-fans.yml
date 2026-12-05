@@ -1,6 +1,6 @@
 ---
 # Temperature-controlled USB fans: two Noctua 5V USB fans plugged into node01's USB ports cool
-# the rack. Every minute homelab-fans.timer reads each Pi's CPU temperature from Prometheus and
+# the rack. Every 30 seconds homelab-fans.timer reads each Pi's CPU temperature from Prometheus and
 # switches node01's USB power with uhubctl (files/homelab/pi-fans.py has the limits).
 # A Pi 5 switches all four USB ports together, so plug nothing but the fans into node01.
 # Status: journalctl -u homelab-fans (logs only changes); state /var/lib/homelab-fans/state.json
@@ -63,11 +63,11 @@
         - name: homelab-fans.timer
           content: |
             [Unit]
-            Description=Check Pi temperatures for the fans every minute
+            Description=Check Pi temperatures for the fans every 30 seconds
 
             [Timer]
             OnBootSec=1min
-            OnUnitActiveSec=1min
+            OnUnitActiveSec=30s
             AccuracySec=5s
 
             [Install]

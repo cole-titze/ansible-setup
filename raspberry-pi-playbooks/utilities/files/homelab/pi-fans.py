@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Temperature-controlled USB fans on node01 (utilities/node01-fans.yml).
 
-Runs every minute as root. The two Noctua fans are plugged into node01's USB ports, and nothing
+Runs every 30 seconds as root (Prometheus scrapes temperatures every 30s). The two Noctua fans are plugged into node01's USB ports, and nothing
 else is: a Pi 5 can only switch all four USB ports together (uhubctl), so this is safe only while
 the ports hold nothing but fans. Reads every Pi's CPU temperature from Prometheus (node01's own
 from sysfs), turns the fans on if any Pi passes its "on" limit and off once every Pi is back under
