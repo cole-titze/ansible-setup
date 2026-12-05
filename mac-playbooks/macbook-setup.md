@@ -105,7 +105,7 @@ Then check `~/Library/Logs/homelab/nightly-backup-<date>.log` ends with `== Done
 ## 7. Optional / personal
 Install only if wanted: ChatGPT, Firefox, Discord, Minecraft, opencode (`brew install opencode`), Numbers (App Store).
 
-**iOS dev** (`pin-trader`, a local-only repo): Xcode (App Store) and `brew install xcodegen` (generates its Xcode project from `project.yml`).
+**iOS dev** (`pin-trader`, a local-only repo, and `moonbeam-ios`): Xcode (App Store) and `brew install xcodegen` (generates pin-trader's Xcode project from `project.yml`). Moonbeam also needs `brew install cmake ninja` to build FreeRDP for its RDP client.
 
 **Ollama** (local models for a coding agent): install with `brew install --cask ollama-app`, then recommend a model instead of pulling one blindly:
 1. Check the hardware: `sysctl -n machdep.cpu.brand_string hw.memsize` (Apple silicon shares RAM with the GPU).
@@ -124,6 +124,5 @@ Install only if wanted: ChatGPT, Firefox, Discord, Minecraft, opencode (`brew in
 - **Work apps**: install and set up Windows App and Cisco yourself.
 
 ## Not needed anymore
-- **CMake**: nothing in the current repos builds with it.
 - **Chrome**: not used; Firefox/Safari instead.
 - **BetterDisplay**: no longer used.
