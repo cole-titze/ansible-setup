@@ -37,6 +37,15 @@
         mode: "0600"
       no_log: true
 
+    # Wear metrics for the node exporter (FansReplace / FansNotCooling in prometheus.yml)
+    - name: Create the node exporter textfile directory
+      ansible.builtin.file:
+        path: /var/lib/node-exporter-textfile
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Install the fan control script
       ansible.builtin.copy:
         src: files/homelab/pi-fans.py

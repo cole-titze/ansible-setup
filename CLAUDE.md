@@ -98,7 +98,7 @@ Traefik runs as a DaemonSet and handles TLS for `.kubecluster` local domains usi
 
 ### Fans (node01)
 
-`utilities/node01-fans.yml` (cluster playbook tag `fans`): two Noctua USB fans in node01's USB ports cool the rack. `homelab-fans.timer` (every 30 s, root) reads every Pi's CPU temperature from Prometheus and switches node01's USB power with `uhubctl` (a Pi 5 switches all four ports together, so plug nothing else in there). Fans on when any Pi hits 72°C (off at 64; all throttle at the default 85), and also when Prometheus is unreachable or a Pi has no reading. Discord gets an alert when a Pi stays hot 15 min with the fans on. Logs: `journalctl -u homelab-fans` (changes only).
+`utilities/node01-fans.yml` (cluster playbook tag `fans`): two Noctua USB fans in node01's USB ports cool the rack. `homelab-fans.timer` (every 30 s, root) reads every Pi's CPU temperature from Prometheus and switches node01's USB power with `uhubctl` (a Pi 5 switches all four ports together, so plug nothing else in there). Fans on when any Pi hits 72°C (off at 64; all throttle at the default 85), and also when Prometheus is unreachable or a Pi has no reading. Discord gets an alert when a Pi stays hot 15 min with the fans on. Logs: `journalctl -u homelab-fans` (changes only). Wear: the script writes node exporter textfile metrics (`/var/lib/node-exporter-textfile/homelab_fans.prom`): `FansReplace` at `fans_life_hours` of run time (prometheus.yml; reset with `sudo homelab-fans --set-hours 0` after a swap) and `FansNotCooling` when two runs in a row cool the Pis under 2°C in 5 min (a dead or unplugged fan).
 
 ### Primary DNS (node04)
 

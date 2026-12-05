@@ -1,4 +1,19 @@
 ---
+# The node exporter reads *.prom files here (host root is mounted at /host/root in its pod).
+# node01's fan control writes homelab_fans.prom (utilities/files/homelab/pi-fans.py).
+- name: Create the node exporter textfile directory on every cluster node.
+  hosts: control_plane:nodes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Create /var/lib/node-exporter-textfile
+      ansible.builtin.file:
+        path: /var/lib/node-exporter-textfile
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
 - name: Configure Prometheus + Grafana monitoring stack.
   hosts: control_plane
   gather_facts: false
@@ -10,6 +25,10 @@
     # re-run with -t prometheus. UpsBatteryReplace fires 30 months later (SLA lasts 3-5 years).
     ups_battery_installed: "2026-10-18"
     ups_battery_life_months: 30
+    # node01's USB fans (installed 2026-11-22): FansReplace fires at this much run time (Noctua
+    # rates its fans ~150,000 h MTTF; a third of that leaves margin). After a swap:
+    # sudo homelab-fans --set-hours 0 on node01
+    fans_life_hours: 50000
     # Alerts that reach the phone (Alertmanager route below); add new homelab rules here
     phone_alerts:
       # homelab group
@@ -20,6 +39,8 @@
       - LonghornVolumeFaulted
       - LonghornVolumeDegraded
       - UpsBatteryReplace
+      - FansReplace
+      - FansNotCooling
       - PiholeDnsDown
       - PiholeAllDnsDown
       - BackupPiDown
@@ -195,6 +216,9 @@
           prometheus-node-exporter:
             tolerations:
               - operator: Exists
+            # Host files from scripts (node01's fan wear metrics); directory made by the first play
+            extraArgs:
+              - --collector.textfile.directory=/host/root/var/lib/node-exporter-textfile
 
           prometheus:
             image:
@@ -588,6 +612,20 @@
                     annotations:
                       summary: "UPS battery installed {{ ups_battery_installed }}: replace it"
                       runbook_url: https://github.com/cole-titze/nhl-odds/wiki/Runbooks#upsbatteryreplace
+                  # node01's USB fans (utilities/files/homelab/pi-fans.py writes these)
+                  - alert: FansReplace
+                    expr: homelab_fans_on_seconds_total / 3600 > {{ fans_life_hours }}
+                    labels:
+                      severity: warning
+                    annotations:
+                      summary: "node01's USB fans have run {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} h: replace them, then sudo homelab-fans --set-hours 0 on node01"
+                  # Two fan runs in a row that didn't cool the Pis 2°C in 5 min (working fans: 10+°C)
+                  - alert: FansNotCooling
+                    expr: homelab_fans_not_cooling == 1
+                    labels:
+                      severity: warning
+                    annotations:
+                      summary: "node01's fans ran twice without cooling the Pis: check they spin and are plugged in (journalctl -u homelab-fans on node01)"
                   # DNS: blackbox lookups through each Pi-hole (Probe pihole-dns)
                   - alert: PiholeDnsDown
                     expr: probe_success{job="probe/default/pihole-dns"} == 0
