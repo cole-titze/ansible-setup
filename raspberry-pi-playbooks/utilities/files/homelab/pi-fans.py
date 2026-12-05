@@ -19,6 +19,7 @@ Wear (node exporter textfile metrics, alerts in prometheus.yml):
   dropped under 2°C in the first 5 minutes (FansNotCooling: a dead fan or a loose plug). Working
   fans cool the Pis 10+°C in that time, and a run usually ends within 7 minutes.
 """
+import fcntl
 import json
 import os
 import statistics
@@ -260,6 +261,10 @@ def set_hours(hours):
 
 
 if __name__ == "__main__":
+    # One run at a time: --set-hours must not race a timer run that saves the old state over it
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    lock = open(STATE_FILE + ".lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
     if len(sys.argv) == 3 and sys.argv[1] == "--set-hours":
         sys.exit(set_hours(sys.argv[2]))
     try:
