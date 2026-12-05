@@ -332,7 +332,7 @@
       kubernetes.core.helm:
         name: smartctl-exporter
         chart_ref: prometheus-community/prometheus-smartctl-exporter
-        chart_version: "0.19.3"
+        chart_version: "0.20.1"
         update_repo_cache: true
         release_namespace: default
         state: present
