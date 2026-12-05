@@ -20,10 +20,10 @@ import time
 import urllib.parse
 import urllib.request
 
-# nodename -> (on at, off at) in °C. The backup Pi is a Pi 4 that throttles at 75 (temp_limit);
-# the Pi 5s throttle at 85.
+# nodename -> (on at, off at) in °C. Every Pi (the backup Pi 4 and the Pi 5s) throttles at the
+# firmware default of 85.
 LIMITS = {
-    "dockerpibackup": (65.0, 50.0),
+    "dockerpibackup": (72.0, 64.0),
     "node01": (72.0, 64.0),
     "node02": (72.0, 64.0),
     "node03": (72.0, 64.0),

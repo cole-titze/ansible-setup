@@ -128,13 +128,13 @@
         regexp: '^arm_boost='
         line: arm_boost=1
 
-    - name: Throttle at 75°C and turn off the unused Wi-Fi and Bluetooth
+    # Throttles at the firmware default (85°C); node01's fans cool the rack.
+    - name: Turn off the unused Wi-Fi and Bluetooth
       ansible.builtin.blockinfile:
         path: /boot/firmware/config.txt
         marker: "# {mark} ANSIBLE MANAGED: backup Pi heat"
         block: |
           [all]
-          temp_limit=75
           dtoverlay=disable-wifi
           dtoverlay=disable-bt
 
