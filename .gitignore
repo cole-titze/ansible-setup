@@ -1,2 +1,3 @@
 roles/*
 !roles/.keep.DS_Store
+__pycache__/
