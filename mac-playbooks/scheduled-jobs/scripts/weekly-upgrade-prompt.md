@@ -21,8 +21,8 @@ Read the whole skill and follow it in order (discover, compare, upgrade, verify,
 - Don't start a Longhorn or K3s upgrade that can't finish before ~00:45 CT.
 - Postgres majors only as the skill allows (CNPG image must exist).
 
-PART 3 — /nhl-odds-security, then fix what it can
-Read ~/.claude/skills/nhl-odds-security/SKILL.md and run Steps 1–7 against this morning's scan. Then apply the fixes:
+PART 3 — /security-check (nhl-odds part), then fix what it can
+Read ~/.claude/skills/security-check/SKILL.md and run its nhl-odds Steps 1–7 (skip the Moonbeam section) against this morning's scan. Then apply the fixes:
 - Actionable app-dependency CVEs (fix version exists) → bump the dependency.
 - OS CVEs fixable by a base-image bump → bump the base image (respect the Dependabot ignores for .NET/Node/Postgres majors: report those as "available", don't move them).
 - Stale trivy-action / Trivy pins → update both `uses:` lines to the new tag's commit SHA (never a bare tag or the master branch) and TRIVY_VERSION together, as Step 6 says.

@@ -98,6 +98,13 @@
       loop_control:
         label: "{{ item.path | dirname | basename }}"
 
+    # A skill renamed or deleted in claude-skills leaves a dead link behind
+    - name: Remove links to skills that are gone
+      ansible.builtin.command: find /home/pi/.claude/skills -maxdepth 1 -xtype l -print -delete
+      register: dead_skill_links
+      changed_when: dead_skill_links.stdout | length > 0
+      when: not ansible_check_mode
+
     # The weekly run's uptime-blip history, started on the Mac
     - name: Make pi's homelab folder
       ansible.builtin.file:
