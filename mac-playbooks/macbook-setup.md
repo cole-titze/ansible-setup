@@ -114,7 +114,7 @@ Install only if wanted: ChatGPT, Firefox, Discord, Minecraft, opencode (`brew in
 
 **iOS dev** (`pin-trader`, a local-only repo, and `moonbeam-ios`): Xcode (App Store) and `brew install xcodegen` (generates pin-trader's Xcode project from `project.yml`). Moonbeam also needs `brew install cmake ninja` to build FreeRDP for its RDP client.
 
-**Streaming from this Mac (Sunshine)**: see the `macos/` setup in [desktop-setup](https://github.com/cole-titze/desktop-setup). It installs Sunshine, which gets only Screen Recording, Accessibility and Microphone, granted to Sunshine and not Terminal, and uses Screen Sharing (VNC) to get past the lock screen. Nothing there starts at login.
+**Streaming from this Mac (Sunshine)**: see the `macos/` setup in [desktop-setup](https://github.com/cole-titze/desktop-setup). It installs Sunshine, which gets only Screen Recording, Accessibility and Microphone, granted to Sunshine and not Terminal, and uses Screen Sharing (VNC) to get past the lock screen. Its step `13` adds a virtual display sized to the Moonbeam client for the length of each stream. Nothing there starts at login.
 
 **Ollama** (local models for a coding agent): install with `brew install --cask ollama-app`, then recommend a model instead of pulling one blindly:
 1. Check the hardware: `sysctl -n machdep.cpu.brand_string hw.memsize` (Apple silicon shares RAM with the GPU).
