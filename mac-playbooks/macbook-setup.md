@@ -89,7 +89,7 @@ cd ~/source/repos/ansible-setup && ansible-playbook mac-playbooks/scheduled-jobs
 ```
 It installs these launchd LaunchAgents that run as you, with your tools and keys, and posts results to Discord (the webhook is copied into the login keychain):
 - `com.coletitze.nightly-backup`: daily 4:30, runs `mac-playbooks/backup/scripts/Backup.sh`: copies the backup Pi's nhl-odds dumps, Grafana DBs and Claude memory (pulled off the cluster at 4:00) into iCloud, checks them against the Pi's `SHA256SUMS`, then backs up the Mac itself and checks that backup has its kube/ssh/claude files and the keychain vault password opens every vars file (`mac-playbooks/backup/mac-checks.yml`). The stale check and restore drill run on the backup Pi; the playbook removes the old Mac copies of them.
-- `com.coletitze.login-apps`: at login, starts Ollama (the nhl-odds assistant).
+- `com.coletitze.login-apps`: at login, starts Ollama (the nhl-odds assistant) and Sunshine, if installed.
 
 macOS limits launchd jobs, and the scripts already work around both limits, so don't grant Full Disk Access:
 - **Files**: launchd's bash and docker get `Operation not permitted` in `~/Documents`; only Ansible's Python (granted Documents access) can read it. So the backup jobs do their file work in playbooks, under `~/source/ansible-files` → `~/Documents/ansible-files`.
@@ -113,7 +113,7 @@ Install only if wanted: ChatGPT, Firefox, Discord, Minecraft, opencode (`brew in
 
 **iOS dev** (`pin-trader`, a local-only repo, and `moonbeam-ios`): Xcode (App Store) and `brew install xcodegen` (generates pin-trader's Xcode project from `project.yml`). Moonbeam also needs `brew install cmake ninja` to build FreeRDP for its RDP client.
 
-**Streaming from this Mac (Sunshine)**: see the `macos/` setup in [desktop-setup](https://github.com/cole-titze/desktop-setup). It installs Sunshine, which gets only Screen Recording, Accessibility and Microphone, granted to Sunshine and not Terminal, and uses Screen Sharing (VNC) to get past the lock screen. Its step `13` adds a virtual display sized to the Moonbeam client for the length of each stream. Nothing there starts at login.
+**Streaming from this Mac (Sunshine)**: see the `macos/` setup in [desktop-setup](https://github.com/cole-titze/desktop-setup). It installs Sunshine, which gets only Screen Recording, Accessibility and Microphone, granted to Sunshine and not Terminal, and uses Screen Sharing (VNC) to get past the lock screen. Its step `13` adds a virtual display sized to the Moonbeam client for the length of each stream. Sunshine starts at login through `com.coletitze.login-apps`, but it can't run before you log in, so after a restart unlock over VNC first.
 
 **Ollama** (local models for a coding agent): install with `brew install --cask ollama-app`, then recommend a model instead of pulling one blindly:
 1. Check the hardware: `sysctl -n machdep.cpu.brand_string hw.memsize` (Apple silicon shares RAM with the GPU).
