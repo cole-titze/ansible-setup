@@ -35,10 +35,9 @@ Restore from the newest `~/source/ansible-files/backups/macbook/backup_*/` (writ
 
 ## 3. Apps
 ```bash
-brew install --cask docker-desktop visual-studio-code jump-desktop-connect claude raspberry-pi-imager
+brew install --cask docker-desktop visual-studio-code claude raspberry-pi-imager
 ```
 - **Docker Desktop**: local nhl-odds compose; its bundled `kubectl` (`/usr/local/bin/kubectl`) is the one used for the K3s cluster.
-- **Jump Desktop Connect**: remote access into this Mac. Sign in and grant Screen Recording + Accessibility **(manual)**.
 - **WireGuard**: Mac App Store only **(manual)**. Import the tunnels from `~/source/ansible-files/backups/vpn/wireguard-backup.tar.gz`.
 - **Claude Code CLI**: already installed in **Start here**; if not, `curl -fsSL https://claude.ai/install.sh | bash` (installs to `~/.local/bin/claude`).
 
@@ -135,3 +134,4 @@ Install only if wanted: ChatGPT, Firefox, Discord, Minecraft, opencode (`brew in
 ## Not needed anymore
 - **Chrome**: not used; Firefox/Safari instead.
 - **BetterDisplay**: no longer used.
+- **Jump Desktop Connect**: removed 2026-12-09; don't reinstall it.
