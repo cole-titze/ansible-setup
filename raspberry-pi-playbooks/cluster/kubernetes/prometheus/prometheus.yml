@@ -197,6 +197,9 @@
               dashboards:
                 # Sidecar writes each ConfigMap key to /tmp/dashboards (see "Deploy Grafana dashboards" below)
                 default_home_dashboard_path: /tmp/dashboards/nhl-stack-health.json
+              security:
+                # Grafana 13.4 warns that this (obsolete, browsers ignore it) header setting will be removed
+                x_xss_protection: false
             service:
               type: NodePort
               nodePort: 30300
