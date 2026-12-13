@@ -23,14 +23,15 @@ keep_newest() {
   ls -1 "$1"/$2 2>/dev/null | sort -r | tail -n +$(($3 + 1)) | xargs -r rm -f
 }
 
-# update_sums <dir> <glob>: SHA256SUMS lists every matching file. Only new files get hashed.
+# update_sums <dir> <glob>: SHA256SUMS lists every matching file. Only new or replaced files get
+# hashed: a file newer than the list was rewritten since (e.g. a backup job re-run by hand that day).
 # Partial transfers stay in .rsync-partial, so a listed name is always a finished file.
 update_sums() {
   (
     cd "$1" || exit 1
-    touch SHA256SUMS
+    [ -f SHA256SUMS ] || : >SHA256SUMS  # not touch: the mtime check below needs the old one
     while read -r sum name; do
-      [ -f "$name" ] && echo "$sum  $name"
+      [ -f "$name" ] && [ ! "$name" -nt SHA256SUMS ] && echo "$sum  $name"
     done <SHA256SUMS >SHA256SUMS.tmp
     for f in $2; do
       [ -f "$f" ] || continue
