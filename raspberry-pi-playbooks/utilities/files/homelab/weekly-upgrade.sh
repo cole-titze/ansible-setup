@@ -53,5 +53,22 @@ else
   discord_post "🛠️ Weekly upgrade done" "$tldr" "$SUMMARY"
 fi
 
+# Keep Claude Code current (pi's settings have autoUpdates off), then restart Remote Control so
+# claude-rc.service and the sessions it starts run the new version. Restarting ends any open rc
+# session, which is fine at this hour. Done last, so the run above isn't swapped out mid-way.
+{
+  echo "== Claude update $(date '+%Y-%m-%d %H:%M:%S')"
+  before=$(runuser -u pi -- claude --version 2>/dev/null)
+  runuser -u pi -- claude update
+  after=$(runuser -u pi -- claude --version 2>/dev/null)
+  echo "$before -> $after"
+} >>"$LOG" 2>&1
+if [ -z "$after" ]; then
+  discord_post "⚠️ Claude update failed" "claude --version fails after \`claude update\` on the backup Pi. Log: $(hostname):$LOG"
+elif [ "$before" != "$after" ]; then
+  systemctl restart claude-rc.service ||
+    discord_post "⚠️ claude-rc restart failed" "Claude Code updated ($before -> $after) but claude-rc.service didn't restart on the backup Pi."
+fi
+
 find "$LOG_DIR" "$SUMMARY_DIR" -maxdepth 1 -name 'weekly-upgrade-*' -mtime +90 -delete
 exit $status
