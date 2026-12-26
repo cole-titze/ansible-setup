@@ -49,7 +49,7 @@ pull() {
   # Names are dated, so the oldest sort first
   ls -1 skyrim-saves_*.tar.gz 2>/dev/null | sort | head -n -$KEEP | xargs -r rm -f --
   # Always written (empty when there's nothing yet): the Mac only copies once it exists
-  ls -1 skyrim-saves_*.tar.gz 2>/dev/null | sort | xargs -r sha256sum >SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
+  { ls -1 skyrim-saves_*.tar.gz 2>/dev/null || true; } | sort | xargs -r sha256sum >SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
   chown -R pi:pi "$DEST"
   echo "Kept: $(ls -1 skyrim-saves_*.tar.gz 2>/dev/null | wc -l) tarballs, newest $(ls -1 skyrim-saves_*.tar.gz 2>/dev/null | sort | tail -1)"
 ) >>"$LOG" 2>&1
