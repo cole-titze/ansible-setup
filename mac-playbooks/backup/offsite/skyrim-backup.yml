@@ -1,0 +1,135 @@
+---
+# Copies the gaming PC's Skyrim save backups, which the backup Pi pulls at 4:10
+# (raspberry-pi-playbooks/utilities/files/homelab/skyrim-pull.sh), into iCloud: dated
+# skyrim-saves_<date>_v<game version>.tar.gz files (~35 MB each) made on every game launch, checked
+# against the Pi's SHA256SUMS. Same staging-then-iCloud route as nhl-odds-backup.yml. Does nothing
+# until the Pi has a skyrim/ folder, so it can ship before the Pi side is deployed.
+- name: Backup the gaming PC's Skyrim saves
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    backup_pi: pi@10.42.0.3
+    offsite_key: "{{ lookup('env', 'HOME') }}/.ssh/backuppi_offsite"
+    staging_dir: "{{ lookup('env', 'HOME') }}/source/backups/skyrim/"
+    icloud_dir: "{{ lookup('env', 'HOME') }}/source/ansible-files/backups/skyrim/"
+    icloud_keep: 10
+    tar_pattern: "skyrim-saves_*.tar.gz"
+    # /usr/bin/rsync and ssh: under launchd, macOS Local Network privacy only lets Apple's binaries
+    # reach 10.42.0.x
+    rsync_ssh: "ssh -i {{ offsite_key }} -o BatchMode=yes -o ConnectTimeout=10"
+
+  tasks:
+    - name: Ensure the staging directory exists
+      ansible.builtin.file:
+        path: "{{ staging_dir }}"
+        state: directory
+        mode: "0700"
+
+    # rrsync makes a missing path a protocol error (rc 12), not rc 23, so look before fetching
+    - name: List the Pi's backups
+      ansible.builtin.command:
+        argv: [/usr/bin/rsync, --list-only, -r, -e, "{{ rsync_ssh }}", "{{ backup_pi }}:"]
+      register: pi_listing
+      changed_when: false
+
+    - name: Stop here while the Pi has nothing to copy (its side not deployed yet)
+      ansible.builtin.meta: end_play
+      when: pi_listing.stdout_lines | map('split') | map('last') | select('equalto', 'skyrim/SHA256SUMS') | list | length == 0
+
+    - name: Get the Pi's SHA256SUMS
+      ansible.builtin.command:
+        argv: [/usr/bin/rsync, -t, -e, "{{ rsync_ssh }}", "{{ backup_pi }}:skyrim/SHA256SUMS", "{{ staging_dir }}"]
+      changed_when: false
+
+    - name: Read the Pi's checksums
+      ansible.builtin.set_fact:
+        pi_sums: >-
+          {{ dict(lookup('file', staging_dir + 'SHA256SUMS').splitlines()
+                  | map('split') | map('reverse') | list) }}
+
+    # The Pi keeps only the newest 10, so this is small. --partial-dir keeps an interrupted
+    # transfer out of the final name. No --delete: the Pi's read-only rrsync refuses it.
+    - name: Pull the Pi's Skyrim backups to staging
+      ansible.builtin.command:
+        argv: [/usr/bin/rsync, -t, --partial-dir=.rsync-partial, -e, "{{ rsync_ssh }}",
+               "{{ backup_pi }}:skyrim/{{ item }}", "{{ staging_dir }}"]
+      loop: "{{ pi_sums.keys() | sort }}"
+      changed_when: false
+
+    - name: Check staging against the Pi's checksums
+      ansible.builtin.shell: cd "{{ staging_dir }}" && shasum -a 256 -c SHA256SUMS
+      changed_when: false
+      when: pi_sums | length > 0
+
+    - name: Find staged backups
+      ansible.builtin.find:
+        paths: "{{ staging_dir }}"
+        patterns: "{{ tar_pattern }}"
+        file_type: file
+      register: staged
+
+    - name: Remove staged backups the Pi no longer lists
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ staged.files | rejectattr('path', 'regex', '/(' + (pi_sums.keys() | map('regex_escape') | join('|')) + ')$') | list }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    - name: Ensure the iCloud directory exists
+      ansible.builtin.file:
+        path: "{{ icloud_dir }}"
+        state: directory
+        mode: "0755"
+
+    # Only the newest icloud_keep, so older ones aren't copied in just to be pruned again.
+    # force: false skips backups already in iCloud without checksumming them
+    - name: Copy the backups into iCloud
+      ansible.builtin.copy:
+        src: "{{ staging_dir }}{{ item }}"
+        dest: "{{ icloud_dir }}"
+        force: false
+        mode: "0644"
+      loop: "{{ (pi_sums.keys() | sort | reverse | list)[:icloud_keep | int] }}"
+      register: icloud_copies
+
+    - name: Checksum the new iCloud copies
+      ansible.builtin.stat:
+        path: "{{ icloud_dir }}{{ item.item }}"
+        checksum_algorithm: sha256
+      loop: "{{ icloud_copies.results | selectattr('changed') | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: icloud_sums
+
+    - name: Fail if an iCloud copy doesn't match the Pi
+      ansible.builtin.fail:
+        msg: "CHECKSUM MISMATCH: {{ bad | join(', ') }}"
+      vars:
+        bad: >-
+          {%- set ns = namespace(out=[]) -%}
+          {%- for r in icloud_sums.results -%}
+            {%- if r.stat.checksum | default('') != pi_sums[r.item.item] -%}
+              {%- set ns.out = ns.out + [r.item.item] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when: bad | length > 0
+
+    - name: Find iCloud backups
+      ansible.builtin.find:
+        paths: "{{ icloud_dir }}"
+        patterns: "{{ tar_pattern }}"
+        file_type: file
+      register: icloud_backups
+
+    # Names are dated, so newest first by name
+    - name: Remove all but the newest iCloud backups
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (icloud_backups.files | sort(attribute='path', reverse=true))[icloud_keep | int:] }}"
+      loop_control:
+        label: "{{ item.path | basename }}"

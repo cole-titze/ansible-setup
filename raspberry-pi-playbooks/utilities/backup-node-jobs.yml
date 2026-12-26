@@ -6,6 +6,10 @@
 #   the newest Grafana DB
 # - weekly-lighthouse (Sat 4:30; the weekly upgrade starts when it ends): Lighthouse report on the live nhl-odds site (Cloudflare blocks
 #   GitHub's runners), in pi's rootless Docker (backup-node-docker.yml); ~pi/homelab/lighthouse/
+# - skyrim-pull (daily 4:10, before the Mac's 4:30 copy): the gaming PC's Skyrim save backups into
+#   /home/pi/backups/skyrim (newest 10 + SHA256SUMS); Discord alert only when the pull fails (new
+#   backups appear only when the game is launched, so no age check). The PC lets this key read only
+#   ~/Backups/Skyrim (desktop-setup bazzite step 45)
 # - The Mac's offsite key: read-only rsync of /home/pi/backups for its nightly iCloud copy, plus
 #   "mark-copied" so the stale check knows the copy happened
 # systemd timers with Persistent=true, so a run missed while the Pi was off happens at boot.
@@ -22,6 +26,9 @@
     # A new key made on the Mac replaces this: update it here.
     mac_offsite_public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ8wFDegmgtkq9P8dK0NbqLcs4ELKC+QzUbDkE9Rbp3W
     on_the_mac: "{{ lookup('ansible.builtin.pipe', 'uname -s') == 'Darwin' }}"
+    # The gaming PC (Bazzite, desktop-setup). Its address needs a Pi-hole DHCP reservation.
+    desktop_pc_address: 10.42.0.50
+    desktop_pc_host_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINXFW0gdDjp3uAFJ0MKTUS5dkTF8tn+KeHxlvNZWIjk1
     homelab_jobs:
       - name: backup-stale-check
         script: backup-stale-check.sh
@@ -35,6 +42,10 @@
         script: weekly-lighthouse.sh
         description: Score the live nhl-odds site with Lighthouse
         on_calendar: "Sat *-*-* 04:30:00"
+      - name: skyrim-pull
+        script: skyrim-pull.sh
+        description: Pull the gaming PC's Skyrim save backups
+        on_calendar: "*-*-* 04:10:00"
 
   # alerting_vars.yml: alerting_discord_webhook_url, the channel the jobs report to
   vars_files:
@@ -123,7 +134,7 @@
         owner: root
         group: root
         mode: "0755"
-      loop: [backup-stale-check.sh, restore-drill.sh, offsite-access.sh, weekly-lighthouse.sh]
+      loop: [backup-stale-check.sh, restore-drill.sh, offsite-access.sh, weekly-lighthouse.sh, skyrim-pull.sh]
 
     # ---- The Mac's offsite key ---------------------------------------------------------------
     - name: Create the Mac's offsite key
@@ -152,6 +163,37 @@
         user: pi
         key: "{{ mac_key.public_key if on_the_mac else mac_offsite_public_key }}"
         key_options: 'restrict,command="/usr/local/bin/homelab-offsite-access"'
+
+    # ---- The gaming PC's Skyrim saves -------------------------------------------------------
+    # The PC authorizes this key for read-only rrsync of ~/Backups/Skyrim only (desktop-setup
+    # bazzite/files/skyrim-offsite/backuppi-skyrim-pull.pub + step 45): a new key here must go there.
+    - name: Create the Skyrim pull key
+      community.crypto.openssh_keypair:
+        path: /root/.ssh/desktop_skyrim_pull
+        type: ed25519
+        comment: skyrim-pull@{{ inventory_hostname }}
+      register: skyrim_key
+
+    - name: Show the Skyrim pull key (desktop-setup's backuppi-skyrim-pull.pub must match)
+      ansible.builtin.debug:
+        msg: "{{ skyrim_key.public_key }} {{ skyrim_key.comment }}"
+
+    # Pinned, so the pull never trusts a different machine at that address
+    - name: Pin the gaming PC's SSH host key
+      ansible.builtin.copy:
+        content: "{{ desktop_pc_address }} {{ desktop_pc_host_key }}\n"
+        dest: /etc/homelab/desktop_known_hosts
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create the Skyrim backup folder
+      ansible.builtin.file:
+        path: /home/pi/backups/skyrim
+        state: directory
+        owner: pi
+        group: pi
+        mode: "0755"
 
     # ---- Timers ------------------------------------------------------------------------------
     - name: Write the job services
