@@ -84,25 +84,43 @@
         state: directory
         mode: "0755"
 
-    # Only the newest icloud_keep, so older ones aren't copied in just to be pruned again.
-    # force: false skips backups already in iCloud without checksumming them
+    # Listing only: copy and stat run /usr/bin/file on a backup that already exists, and under
+    # launchd that hung on the iCloud copies (2026-12-28)
+    - name: List the backups already in iCloud
+      ansible.builtin.find:
+        paths: "{{ icloud_dir }}"
+        patterns: "{{ tar_pattern }}"
+        file_type: file
+      register: icloud_existing
+
+    # Only the newest icloud_keep, so older ones aren't copied in just to be pruned again
     - name: Copy the backups into iCloud
       ansible.builtin.copy:
         src: "{{ staging_dir }}{{ item }}"
         dest: "{{ icloud_dir }}"
         force: false
         mode: "0644"
-      loop: "{{ (pi_sums.keys() | sort | reverse | list)[:icloud_keep | int] }}"
+      loop: >-
+        {{ (pi_sums.keys() | sort | reverse | list)[:icloud_keep | int]
+           | difference(icloud_existing.files | map(attribute='path') | map('basename') | list) }}
       register: icloud_copies
 
     - name: Checksum the new iCloud copies
       ansible.builtin.stat:
         path: "{{ icloud_dir }}{{ item.item }}"
         checksum_algorithm: sha256
+        get_mime: false
       loop: "{{ icloud_copies.results | selectattr('changed') | list }}"
       loop_control:
         label: "{{ item.item }}"
       register: icloud_sums
+
+    - name: Fail if a new iCloud copy is missing
+      ansible.builtin.fail:
+        msg: "MISSING FROM ICLOUD after copying: {{ missing | join(', ') }}"
+      vars:
+        missing: "{{ icloud_sums.results | rejectattr('stat.exists') | map(attribute='item.item') | list }}"
+      when: missing | length > 0
 
     - name: Fail if an iCloud copy doesn't match the Pi
       ansible.builtin.fail:
