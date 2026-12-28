@@ -21,7 +21,7 @@
       kubernetes.core.helm:
         name: loki
         chart_ref: grafana/loki
-        chart_version: "7.7.0"
+        chart_version: "7.8.0"
         release_namespace: logging
         create_namespace: true
         update_repo_cache: true
@@ -31,7 +31,7 @@
           loki:
             # The chart's default tag lags the Loki patch releases (chart 7.7.0 still ships 3.6.20)
             image:
-              tag: 3.6.23
+              tag: 3.6.24
             # One tenant; nothing outside the cluster can reach it
             auth_enabled: false
             commonConfig:
