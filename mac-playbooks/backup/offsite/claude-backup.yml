@@ -44,12 +44,12 @@
 
     - name: Pin this run's folder name
       ansible.builtin.set_fact:
-        icloud_dir: "{{ icloud_base_dir }}/backup_{{ ansible_facts['date_time']['date'] }}"
+        claude_icloud_dir: "{{ icloud_base_dir }}/backup_{{ ansible_facts['date_time']['date'] }}"
 
     - name: Copy it into iCloud
       ansible.builtin.copy:
         src: "{{ staging_dir }}"
-        dest: "{{ icloud_dir }}/"
+        dest: "{{ claude_icloud_dir }}/"
         mode: preserve
 
     - name: Find the iCloud copies
