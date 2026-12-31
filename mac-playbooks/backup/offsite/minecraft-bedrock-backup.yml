@@ -1,0 +1,155 @@
+---
+# Copies the gaming PC's Minecraft Bedrock server backups, which the backup Pi pulls at 4:12
+# (raspberry-pi-playbooks/utilities/files/homelab/minecraft-pull.sh), into iCloud: dated
+# bedrock_<YYYY-MM-DD_HH-MM-SS>.tar.gz files, checked against the Pi's SHA256SUMS. A copy of
+# skyrim-backup.yml. Writes to backups/minecraft-bedrock/, not backups/minecraft/ (the old backups
+# from the retired minecraft-backup.yml). Does nothing until the Pi has minecraft-bedrock/SHA256SUMS.
+# Every var, fact and register here starts with mc_: a set_fact or register outlives its play and
+# beats a later play's vars (the Claude play's icloud_dir fact broke the Skyrim copy 12-27..12-29).
+- name: Backup the gaming PC's Minecraft Bedrock backups
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    mc_backup_pi: pi@10.42.0.3
+    mc_offsite_key: "{{ lookup('env', 'HOME') }}/.ssh/backuppi_offsite"
+    mc_staging_dir: "{{ lookup('env', 'HOME') }}/source/backups/minecraft-bedrock/"
+    mc_icloud_dir: "{{ lookup('env', 'HOME') }}/source/ansible-files/backups/minecraft-bedrock/"
+    mc_icloud_keep: 10
+    mc_tar_pattern: "bedrock_*.tar.gz"
+    # /usr/bin/rsync and ssh: under launchd, macOS Local Network privacy only lets Apple's binaries
+    # reach 10.42.0.x
+    mc_rsync_ssh: "ssh -i {{ mc_offsite_key }} -o BatchMode=yes -o ConnectTimeout=10"
+
+  tasks:
+    - name: Ensure the staging directory exists
+      ansible.builtin.file:
+        path: "{{ mc_staging_dir }}"
+        state: directory
+        mode: "0700"
+
+    # rrsync makes a missing path a protocol error (rc 12), not rc 23, so look before fetching
+    - name: List the Pi's backups
+      ansible.builtin.command:
+        argv: [/usr/bin/rsync, --list-only, -r, -e, "{{ mc_rsync_ssh }}", "{{ mc_backup_pi }}:"]
+      register: mc_pi_listing
+      changed_when: false
+
+    - name: Stop here while the Pi has nothing to copy (its side not deployed yet)
+      ansible.builtin.meta: end_play
+      when: mc_pi_listing.stdout_lines | map('split') | map('last') | select('equalto', 'minecraft-bedrock/SHA256SUMS') | list | length == 0
+
+    - name: Get the Pi's SHA256SUMS
+      ansible.builtin.command:
+        argv: [/usr/bin/rsync, -t, -e, "{{ mc_rsync_ssh }}", "{{ mc_backup_pi }}:minecraft-bedrock/SHA256SUMS", "{{ mc_staging_dir }}"]
+      changed_when: false
+
+    - name: Read the Pi's checksums
+      ansible.builtin.set_fact:
+        mc_pi_sums: >-
+          {{ dict(lookup('file', mc_staging_dir + 'SHA256SUMS').splitlines()
+                  | map('split') | map('reverse') | list) }}
+
+    # The Pi keeps only the newest 10, so this is small. --partial-dir keeps an interrupted
+    # transfer out of the final name. No --delete: the Pi's read-only rrsync refuses it.
+    - name: Pull the Pi's Minecraft backups to staging
+      ansible.builtin.command:
+        argv: [/usr/bin/rsync, -t, --partial-dir=.rsync-partial, -e, "{{ mc_rsync_ssh }}",
+               "{{ mc_backup_pi }}:minecraft-bedrock/{{ item }}", "{{ mc_staging_dir }}"]
+      loop: "{{ mc_pi_sums.keys() | sort }}"
+      changed_when: false
+
+    - name: Check staging against the Pi's checksums
+      ansible.builtin.shell: cd "{{ mc_staging_dir }}" && shasum -a 256 -c SHA256SUMS
+      changed_when: false
+      when: mc_pi_sums | length > 0
+
+    - name: Find mc_staged backups
+      ansible.builtin.find:
+        paths: "{{ mc_staging_dir }}"
+        patterns: "{{ mc_tar_pattern }}"
+        file_type: file
+      register: mc_staged
+
+    - name: Remove mc_staged backups the Pi no longer lists
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ mc_staged.files | rejectattr('path', 'regex', '/(' + (mc_pi_sums.keys() | map('regex_escape') | join('|')) + ')$') | list }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    - name: Ensure the iCloud directory exists
+      ansible.builtin.file:
+        path: "{{ mc_icloud_dir }}"
+        state: directory
+        mode: "0755"
+
+    # Listing only: copy and stat run /usr/bin/file on a backup that already exists, and under
+    # launchd that hung on the iCloud copies (2026-12-28)
+    - name: List the backups already in iCloud
+      ansible.builtin.find:
+        paths: "{{ mc_icloud_dir }}"
+        patterns: "{{ mc_tar_pattern }}"
+        file_type: file
+      register: mc_icloud_existing
+
+    # Only the newest mc_icloud_keep, so older ones aren't copied in just to be pruned again
+    - name: Copy the backups into iCloud
+      ansible.builtin.copy:
+        src: "{{ mc_staging_dir }}{{ item }}"
+        dest: "{{ mc_icloud_dir }}"
+        force: false
+        mode: "0644"
+      loop: >-
+        {{ (mc_pi_sums.keys() | sort | reverse | list)[:mc_icloud_keep | int]
+           | difference(mc_icloud_existing.files | map(attribute='path') | map('basename') | list) }}
+      register: mc_icloud_copies
+
+    - name: Checksum the new iCloud copies
+      ansible.builtin.stat:
+        path: "{{ mc_icloud_dir }}{{ item.item }}"
+        checksum_algorithm: sha256
+        get_mime: false
+      loop: "{{ mc_icloud_copies.results | selectattr('changed') | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: mc_icloud_sums
+
+    - name: Fail if a new iCloud copy is missing
+      ansible.builtin.fail:
+        msg: "MISSING FROM ICLOUD after copying: {{ missing | join(', ') }}"
+      vars:
+        missing: "{{ mc_icloud_sums.results | rejectattr('stat.exists') | map(attribute='item.item') | list }}"
+      when: missing | length > 0
+
+    - name: Fail if an iCloud copy doesn't match the Pi
+      ansible.builtin.fail:
+        msg: "CHECKSUM MISMATCH: {{ bad | join(', ') }}"
+      vars:
+        bad: >-
+          {%- set ns = namespace(out=[]) -%}
+          {%- for r in mc_icloud_sums.results -%}
+            {%- if r.stat.checksum | default('') != mc_pi_sums[r.item.item] -%}
+              {%- set ns.out = ns.out + [r.item.item] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      when: bad | length > 0
+
+    - name: Find iCloud backups
+      ansible.builtin.find:
+        paths: "{{ mc_icloud_dir }}"
+        patterns: "{{ mc_tar_pattern }}"
+        file_type: file
+      register: mc_icloud_backups
+
+    # Names are dated, so newest first by name
+    - name: Remove all but the newest iCloud backups
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (mc_icloud_backups.files | sort(attribute='path', reverse=true))[mc_icloud_keep | int:] }}"
+      loop_control:
+        label: "{{ item.path | basename }}"

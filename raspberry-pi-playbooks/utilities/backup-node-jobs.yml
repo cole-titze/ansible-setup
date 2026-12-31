@@ -6,10 +6,14 @@
 #   the newest Grafana DB
 # - weekly-lighthouse (Sat 4:30; the weekly upgrade starts when it ends): Lighthouse report on the live nhl-odds site (Cloudflare blocks
 #   GitHub's runners), in pi's rootless Docker (backup-node-docker.yml); ~pi/homelab/lighthouse/
-# - skyrim-pull (daily 4:10, before the Mac's 4:30 copy): the gaming PC's Skyrim save backups into
-#   /home/pi/backups/skyrim (newest 10 + SHA256SUMS); Discord alert only when the pull fails (new
-#   backups appear only when the game is launched, so no age check). The PC lets this key read only
-#   ~/Backups/Skyrim (desktop-setup bazzite step 45)
+# - skyrim-pull (daily 4:10, before the Mac's 4:30 copy): the gaming PC's Skyrim save backups
+#   (~/Backups/Skyrim) into /home/pi/backups/skyrim (newest 10 + SHA256SUMS); Discord alert only
+#   when the pull fails or the folder is missing or empty (new backups appear only when the game is
+#   launched, so no age check)
+# - minecraft-pull (daily 4:12): the same for the PC's Minecraft Bedrock server backups
+#   (~/Backups/Minecraft/bedrock_*.tar.gz) into /home/pi/backups/minecraft-bedrock
+#   Both use one key, which the PC lets read only ~/Backups (read-only rrsync; desktop-setup bazzite
+#   step 45); the shared pull is files/homelab/pc-pull.sh
 # - The Mac's offsite key: read-only rsync of /home/pi/backups for its nightly iCloud copy, plus
 #   "mark-copied" so the stale check knows the copy happened
 # systemd timers with Persistent=true, so a run missed while the Pi was off happens at boot.
@@ -46,6 +50,10 @@
         script: skyrim-pull.sh
         description: Pull the gaming PC's Skyrim save backups
         on_calendar: "*-*-* 04:10:00"
+      - name: minecraft-pull
+        script: minecraft-pull.sh
+        description: Pull the gaming PC's Minecraft Bedrock backups
+        on_calendar: "*-*-* 04:12:00"
 
   # alerting_vars.yml: alerting_discord_webhook_url, the channel the jobs report to
   vars_files:
@@ -121,11 +129,12 @@
 
     - name: Install the shared job functions
       ansible.builtin.copy:
-        src: files/homelab/common.sh
-        dest: /usr/local/lib/homelab/common.sh
+        src: "files/homelab/{{ item }}"
+        dest: "/usr/local/lib/homelab/{{ item }}"
         owner: root
         group: root
         mode: "0644"
+      loop: [common.sh, pc-pull.sh]
 
     - name: Install the job scripts
       ansible.builtin.copy:
@@ -134,7 +143,8 @@
         owner: root
         group: root
         mode: "0755"
-      loop: [backup-stale-check.sh, restore-drill.sh, offsite-access.sh, weekly-lighthouse.sh, skyrim-pull.sh]
+      loop: [backup-stale-check.sh, restore-drill.sh, offsite-access.sh, weekly-lighthouse.sh, skyrim-pull.sh,
+              minecraft-pull.sh]
 
     # ---- The Mac's offsite key ---------------------------------------------------------------
     - name: Create the Mac's offsite key
@@ -164,9 +174,10 @@
         key: "{{ mac_key.public_key if on_the_mac else mac_offsite_public_key }}"
         key_options: 'restrict,command="/usr/local/bin/homelab-offsite-access"'
 
-    # ---- The gaming PC's Skyrim saves -------------------------------------------------------
-    # The PC authorizes this key for read-only rrsync of ~/Backups/Skyrim only (desktop-setup
+    # ---- The gaming PC's Skyrim saves and Minecraft backups ----------------------------------
+    # The PC authorizes this key for read-only rrsync of ~/Backups only (desktop-setup
     # bazzite/files/skyrim-offsite/backuppi-skyrim-pull.pub + step 45): a new key here must go there.
+    # Named for Skyrim, its first use; it also pulls ~/Backups/Minecraft.
     - name: Create the Skyrim pull key
       community.crypto.openssh_keypair:
         path: /root/.ssh/desktop_skyrim_pull
@@ -187,13 +198,14 @@
         group: root
         mode: "0644"
 
-    - name: Create the Skyrim backup folder
+    - name: Create the Skyrim and Minecraft backup folders
       ansible.builtin.file:
-        path: /home/pi/backups/skyrim
+        path: "{{ item }}"
         state: directory
         owner: pi
         group: pi
         mode: "0755"
+      loop: [/home/pi/backups/skyrim, /home/pi/backups/minecraft-bedrock]
 
     # ---- Timers ------------------------------------------------------------------------------
     - name: Write the job services

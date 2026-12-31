@@ -29,11 +29,16 @@
   import_playbook: mac-checks.yml
   tags: ['macbook', 'checks']
 
-# Last: a failed play stops the run, so a PC or Pi problem here can't hold back the other copies,
-# mark-copied or the checks. Its failure still fails the run, which posts to Discord.
+# Last (Skyrim, then Minecraft): a failed play stops the run, so a PC or Pi problem here can't hold
+# back the other copies, mark-copied or the checks (a Skyrim failure does skip Minecraft). Its
+# failure still fails the run, which posts to Discord.
 - name: Backup the gaming PC's Skyrim saves.
   import_playbook: offsite/skyrim-backup.yml
   tags: ['skyrim']
+
+- name: Backup the gaming PC's Minecraft Bedrock backups.
+  import_playbook: offsite/minecraft-bedrock-backup.yml
+  tags: ['minecraft']
 
 # Not using minecraft kubernetes yet
 # - name: Backup minecraft.
