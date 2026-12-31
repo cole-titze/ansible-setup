@@ -14,7 +14,7 @@
     offsite_key: "{{ lookup('env', 'HOME') }}/.ssh/backuppi_offsite"
     staging_dir: "{{ lookup('env', 'HOME') }}/source/backups/skyrim/"
     icloud_dir: "{{ lookup('env', 'HOME') }}/source/ansible-files/backups/skyrim/"
-    icloud_keep: 10
+    icloud_keep: 30
     tar_pattern: "skyrim-saves_*.tar.gz"
     # /usr/bin/rsync and ssh: under launchd, macOS Local Network privacy only lets Apple's binaries
     # reach 10.42.0.x

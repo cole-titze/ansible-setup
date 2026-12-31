@@ -16,7 +16,7 @@
     mc_offsite_key: "{{ lookup('env', 'HOME') }}/.ssh/backuppi_offsite"
     mc_staging_dir: "{{ lookup('env', 'HOME') }}/source/backups/minecraft-bedrock/"
     mc_icloud_dir: "{{ lookup('env', 'HOME') }}/source/ansible-files/backups/minecraft-bedrock/"
-    mc_icloud_keep: 10
+    mc_icloud_keep: 30
     mc_tar_pattern: "bedrock_*.tar.gz"
     # /usr/bin/rsync and ssh: under launchd, macOS Local Network privacy only lets Apple's binaries
     # reach 10.42.0.x
